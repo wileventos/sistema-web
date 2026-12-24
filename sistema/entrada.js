@@ -181,6 +181,7 @@ async function iniciar() {
       A.ouvirOutros(); avisoSaida(A);
       W.agenda = criarAgenda(A, nuvem, cfg);
       W.armazenamento = A; W.nuvem = nuvem; W.usuario = u; jaLigou = true;
+      document.documentElement.classList.add('wil-liberado');
       fechar(); W.liberar(A);
     } catch (e) {
       const f = tela(`<h1>Não abriu</h1><p>${e.message === 'frase' ? 'A frase-chave guardada neste aparelho não abre os dados. Digite de novo.' : 'Não foi possível buscar os dados. Confira a internet.'}</p><button type="button">Tentar de novo</button>`);

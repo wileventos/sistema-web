@@ -39,6 +39,7 @@ async function abrir(b, quem) {
   const csp = await p.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
   t('A trava de segurança deixa falar com o login e o banco do Google', /identitytoolkit\.googleapis\.com/.test(csp) && /firestore\.googleapis\.com/.test(csp) && /securetoken\.googleapis\.com/.test(csp));
   t('Abre pedindo o login (as telas esperam)', await p.isVisible('#wilEntrada'));
+  t('Antes do login nada do sistema aparece na tela', await p.evaluate(() => { const vis = [...document.body.children].filter(e => e.id !== 'wilEntrada' && getComputedStyle(e).visibility === 'visible' && e.getBoundingClientRect().height > 0); return vis.length === 0; }));
   if (FOTOS) await p.screenshot({ path: FOTOS + '/online-login.png' });
   await p.fill('#wilEntrada input[name=email]', 'weligton@teste'); await p.fill('#wilEntrada input[name=senha]', 'errada'); await p.click('#wilEntrada button[type=submit]');
   await p.waitForSelector('#wilEntrada .erro:not(:empty)'); t('Senha errada avisa', /não conferem/.test(await p.textContent('#wilEntrada .erro')));
@@ -59,7 +60,7 @@ async function abrir(b, quem) {
   await p.fill('#adminInicialNome', 'Wilstefania'); await p.fill('#adminInicialUsuario', 'master'); await p.fill('#adminInicialSenha', 'senha123'); await p.fill('#adminInicialConfirmar', 'senha123');
   await p.click('#primeiroAcessoForm button[type=submit]');
   await p.waitForFunction(() => typeof usuarioAtual !== 'undefined' && usuarioAtual, null, { timeout: 30000 });
-  t('As telas de sempre abrem depois da entrada', true);
+  t('As telas de sempre abrem depois da entrada', await p.evaluate(() => document.documentElement.classList.contains('wil-liberado')));
   // cria um evento pela tela
   await p.evaluate(async () => {
     openEventModal(); const set = (id, v) => { const el = document.getElementById(id); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
