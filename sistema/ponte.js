@@ -61,7 +61,7 @@
     syncBuscarOrcamentoSite: async (c) => (window.__wilOnline.site ? window.__wilOnline.site.buscar(c) : { ok: false, erro: 'Aguarde a conexão com a nuvem.' }),
     syncListarOrcamentosSite: async () => (window.__wilOnline.site ? window.__wilOnline.site.listar() : { ok: true, lista: [] }),
     syncMarcarStatusSite: async (c, e) => (window.__wilOnline.site ? window.__wilOnline.site.marcar(c, e) : { ok: false }),
-    agendaStatus: async () => ({ configurado: true, online: true, automatico: true }), agendaConfigurar: naoNoOnline(), agendaRemover: naoNoOnline(),
+    agendaStatus: async () => (window.__wilOnline.agenda ? window.__wilOnline.agenda.status() : { configurado: true, online: true, automatico: true }), agendaConfigurar: naoNoOnline(), agendaRemover: naoNoOnline(),
     agendaAutomatico: async () => ({ ok: true }),
     agendaPublicar: async (p) => (window.__wilOnline.agenda ? window.__wilOnline.agenda.publicar(p) : { ok: false, erro: 'Aguarde a conexão com a nuvem.' }),
     agendaDefinirPrecos: async (p) => (window.__wilOnline.agenda ? window.__wilOnline.agenda.precos(p) : { ok: false }),

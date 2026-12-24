@@ -15,6 +15,7 @@ async function abrir(b, quem) {
     if (op === 'gravar') { (nuvem.cols[a] = nuvem.cols[a] || {})[b2] = c; for (const o of nuvem.ouvintes) if (o.quem !== quem && o.col === a) o.p.evaluate(([col, id, d]) => window.__nuvemMudou(col, id, d), [a, b2, c]).catch(() => {}); return true; }
     if (op === 'lerConfig') return nuvem.config[a] || null;
     if (op === 'gravarConfig') { nuvem.config[a] = b2; return true; }
+    if (op === 'agenda') { nuvem.agenda = JSON.parse(a); return true; }
   });
   nuvem.ouvintes.push({ quem, col: 'sistemaEventos', p }, { quem, col: 'sistema', p });
   await p.addInitScript((quem) => {
@@ -24,7 +25,7 @@ async function abrir(b, quem) {
       entrar: async (e, s) => { if (s !== 'senha-certa') { const x = new Error('x'); x.code = 'auth/invalid-credential'; throw x; } usuario = { uid: quem, email: e }; ouvinteUsuario && ouvinteUsuario(usuario); },
       sair: async () => { usuario = null; ouvinteUsuario && ouvinteUsuario(null); },
       aoMudarUsuario: (cb) => { ouvinteUsuario = cb; setTimeout(() => cb(usuario), 10); },
-      lerConfig: (n) => window.__nuvemOp('lerConfig', n), gravarConfig: (n, d) => window.__nuvemOp('gravarConfig', n, d),
+      lerConfig: (n) => window.__nuvemOp('lerConfig', n), gravarConfig: (n, d) => window.__nuvemOp('gravarConfig', n, d), publicarAgenda: (j) => window.__nuvemOp('agenda', j),
       banco: { lerTudo: (c) => window.__nuvemOp('lerTudo', c), gravar: (c, id, d) => window.__nuvemOp('gravar', c, id, d), apagar: (c, id) => window.__nuvemOp('gravar', c, id, { apagado: true }), ouvir: (c, cb) => { (cbs[c] = cbs[c] || []).push(cb); return () => {}; } }
     };
   }, quem);
@@ -69,6 +70,11 @@ async function abrir(b, quem) {
   t('O evento foi para a nuvem, um documento só dele', docs.length === 1 && !!docs[0].pacote, `${docs.length} documento`);
   t('Na nuvem o nome e o CPF estão trancados', !JSON.stringify(nuvem.cols).includes('Larissa') && !JSON.stringify(nuvem.cols).includes('529.982'));
   t('Usuários do sistema também ficam na nuvem (trancados)', !!(nuvem.cols.sistema || {}).usuariosSistema);
+  // reserva paga: a data aparece na agenda pública do site, sem nome de cliente
+  await p.evaluate(async () => { const ev = events.find(e => e.cliente === 'Larissa Moura'); ev.status = 'Confirmado'; ev.pagamentos = [{ id: 'p1', data: '2026-12-24', valor: 425, forma: 'Pix', tipo: 'Sinal' }]; await persistEventos(); if (typeof publicarAgendaOnline === 'function') await publicarAgendaOnline({ forcar: true }); });
+  await p.waitForTimeout(800);
+  t('Agenda do site sai direto da nuvem com a data reservada', !!(nuvem.agenda && nuvem.agenda.datas && nuvem.agenda.datas['2027-01-16'] === 'reservado' && nuvem.agenda.precos), JSON.stringify(nuvem.agenda && nuvem.agenda.datas));
+  t('Agenda pública não leva nada do cliente', nuvem.agenda && !JSON.stringify(nuvem.agenda).includes('Larissa'));
   if (FOTOS) { await p.evaluate(() => switchTab('hoje')); await p.waitForTimeout(600); await p.screenshot({ path: FOTOS + '/online-hoje.png' }); }
   // segundo aparelho: a Wil entra com a mesma frase
   const B = await abrir(b, 'wil'); const q = B.p;

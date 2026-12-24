@@ -100,11 +100,36 @@ async function criarNuvem() {
     aoMudarUsuario: (cb) => fb.onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email } : null)),
     lerConfig: async (n) => { const s = await fb.getDoc(fb.doc(db, `${RAIZ}/config/${n}`)); return s.exists() ? s.data() : null; },
     gravarConfig: (n, d) => fb.setDoc(fb.doc(db, `${RAIZ}/config/${n}`), d),
+    publicarAgenda: (json) => fb.setDoc(fb.doc(db, 'publico/agenda'), { json, atualizadoEm: new Date().toISOString() }),
     banco: {
       lerTudo: (c) => new Promise((ok, erroL) => { const parar = fb.onSnapshot(col(c), s => { parar(); ok(lista(s)); }, erroL); }),
       gravar: (c, id, d) => fb.setDoc(fb.doc(db, `${RAIZ}/${c}/${id}`), d),
       apagar: (c, id) => fb.setDoc(fb.doc(db, `${RAIZ}/${c}/${id}`), { apagado: true, atualizadoEm: new Date().toISOString() }),
       ouvir: (c, cb) => fb.onSnapshot(col(c), s => cb(s.docChanges().filter(m => !m.doc.metadata.hasPendingWrites).map(m => ({ id: m.doc.id, dados: m.doc.data() }))))
+    }
+  };
+}
+
+// Agenda do site: as datas ocupadas e os preços vão para um documento público (só datas e preços,
+// nada de cliente). O site lê dali; o arquivo agenda.json antigo fica como reserva.
+function criarAgenda(A, nuvem, cfgCripto) {
+  let ultimo = '';
+  async function lerPrecos() { try { const r = await A.storage.get('agendaPrecos'); return r ? JSON.parse(r.value) : null; } catch (e) { return null; } }
+  const normalizar = (p) => (window.WilPrecos && window.WilPrecos.normalizar) ? window.WilPrecos.normalizar(p) : p;
+  return {
+    async status() { return { configurado: true, automatico: true, online: true, precos: normalizar(await lerPrecos()) }; },
+    async precos(p) { const n = normalizar(p); await A.storage.set('agendaPrecos', JSON.stringify(n)); await this.publicar({ forcar: true, datas: window.datasAgendaOnline ? window.datasAgendaOnline() : null }); return { ok: true, precos: n, status: { configurado: true, automatico: true, precos: n } }; },
+    async publicar({ datas, forcar } = {}) {
+      try {
+        const precos = normalizar(await lerPrecos());
+        const chaveSite = cfgCripto && cfgCripto.publicaSite ? cfgCripto.publicaSite : null;
+        const base = JSON.stringify({ datas: datas || {}, precos, chaveSite });
+        if (!forcar && base === ultimo) return { ok: true, publicado: false, semMudanca: true, status: { configurado: true, automatico: true } };
+        const conteudo = { versao: 2, atualizadoEm: new Date().toISOString(), datas: datas || {}, precos, ...(chaveSite ? { chaveSite } : {}) };
+        await nuvem.publicarAgenda(JSON.stringify(conteudo));
+        ultimo = base;
+        return { ok: true, publicado: true, status: { configurado: true, automatico: true, ultimoEnvio: conteudo.atualizadoEm } };
+      } catch (e) { return { ok: false, erro: 'Não foi possível atualizar a agenda do site agora.' }; }
     }
   };
 }
@@ -153,6 +178,7 @@ async function iniciar() {
       if (!emp || !emp.cpfResponsavel) { emp = await telaEmpresa(); await A.storage.set('empresaPrivado', JSON.stringify(emp)); }
       window.__wilEmpresaCpf = emp.cpfResponsavel;
       A.ouvirOutros(); avisoSaida(A);
+      W.agenda = criarAgenda(A, nuvem, cfg);
       W.armazenamento = A; W.nuvem = nuvem; W.usuario = u; jaLigou = true;
       fechar(); W.liberar(A);
     } catch (e) {
