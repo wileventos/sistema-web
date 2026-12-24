@@ -136,16 +136,20 @@ function criarAgenda(A, nuvem, cfgCripto) {
 }
 
 // Quando outro aparelho muda algo: relê os dados e redesenha a tela aberta.
-let recarga = null;
-function recarregarTelas() {
+// Só dados do negócio contam (eventos, saídas, cadastros). Login, histórico de acessos e controles
+// internos mudam a toda hora e não precisam redesenhar nem avisar ninguém.
+const CHAVES_DO_NEGOCIO = new Set(['eventos', 'despesasMensais', 'categoriasDespesas', 'funcionariosCadastrados', 'fechamentosCaixa', 'agendaPrecos']);
+let recarga = null, ultimoAviso = 0;
+function recarregarTelas(chave) {
+  if (!CHAVES_DO_NEGOCIO.has(String(chave))) return;
   clearTimeout(recarga);
   recarga = setTimeout(async () => {
     try {
       if (typeof window.loadAll === 'function') await window.loadAll();
       ['renderEventos', 'renderCalendario', 'renderFinanceiroProfissional', 'renderDespesas'].forEach(n => { try { if (typeof window[n] === 'function') window[n](); } catch (e) { } });
-      window.wilAviso?.('Atualizado', { detalhe: 'Outra pessoa mudou algo agora' });
+      if (Date.now() - ultimoAviso > 60000) { ultimoAviso = Date.now(); window.wilAviso?.('Atualizado', { detalhe: 'Mudança feita em outro aparelho' }); }
     } catch (e) { console.error(e); }
-  }, 600);
+  }, 1200);
 }
 
 function avisoSaida(A) {

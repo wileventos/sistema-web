@@ -127,6 +127,8 @@ async function abrir(b, quem) {
   await q.evaluate(() => encerrarSessao());
   await q.waitForSelector('#wilEntrada input[name=email]', { timeout: 30000 }).catch(() => {});
   t('"Sair" volta para a entrada com e-mail e senha', await q.isVisible('#wilEntrada input[name=email]').catch(() => false));
+  const avisosA = await p.evaluate(() => document.querySelectorAll('.wil-aviso').length);
+  t('Entrar e sair em outro aparelho não enche a tela de avisos', avisosA <= 1, `${avisosA} aviso(s) na tela`);
   const errs = [...A.erros, ...B.erros].filter(e => !/Failed to load resource/.test(e));
   t('Sem erros de JavaScript', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(`RESUMO sistema on-line: ${ok}/${total}`);
