@@ -152,6 +152,28 @@ function recarregarTelas(chave) {
   }, 1200);
 }
 
+// Versão nova publicada? O navegador guarda a página por até 10 minutos; aqui o sistema confere sozinho
+// (ao voltar para a aba e a cada 5 minutos) e recarrega quando não há nada esperando para salvar.
+function vigiarVersao(A) {
+  const minha = (new URL(import.meta.url).searchParams.get('v')) || '';
+  if (!minha) return;
+  let conferindo = false;
+  async function conferir() {
+    if (conferindo || document.hidden) return; conferindo = true;
+    try {
+      const r = await fetch(location.pathname + '?nv=' + Date.now(), { cache: 'no-store' });
+      const t = await r.text(); const nova = (t.match(/entrada\.js\?v=(\d+)/) || [])[1];
+      if (nova && nova !== minha && A.pendentes === 0) {
+        window.wilAviso?.('Versão nova do sistema', { detalhe: 'Atualizando a tela…' });
+        setTimeout(() => location.replace(location.pathname + '?v=' + nova + location.hash), 1500);
+      }
+    } catch (e) { } finally { conferindo = false; }
+  }
+  document.addEventListener('visibilitychange', conferir);
+  setInterval(conferir, 5 * 60 * 1000);
+  setTimeout(conferir, 20000);
+}
+
 function avisoSaida(A) {
   window.addEventListener('beforeunload', (e) => { if (A.pendentes > 0) { e.preventDefault(); e.returnValue = ''; } });
 }
@@ -182,7 +204,7 @@ async function iniciar() {
       let emp = null; try { const r = await A.storage.get('empresaPrivado'); emp = r ? JSON.parse(r.value) : null; } catch (e) { }
       if (!emp || !emp.cpfResponsavel) { emp = await telaEmpresa(); await A.storage.set('empresaPrivado', JSON.stringify(emp)); }
       window.__wilEmpresaCpf = emp.cpfResponsavel;
-      A.ouvirOutros(); avisoSaida(A);
+      A.ouvirOutros(); avisoSaida(A); vigiarVersao(A);
       W.agenda = criarAgenda(A, nuvem, cfg);
       W.armazenamento = A; W.nuvem = nuvem; W.usuario = u; jaLigou = true;
       W.sairTudo = async () => { try { await A.esperar(); } catch (e) { } await apagarChave(); await nuvem.sair(); };
