@@ -36,6 +36,8 @@ async function abrir(b, quem) {
   const b = await chromium.launch();
   const A = await abrir(b, 'weligton'); const p = A.p;
   await p.waitForSelector('#wilEntrada input[name=email]', { timeout: 15000 });
+  const csp = await p.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
+  t('A trava de segurança deixa falar com o login e o banco do Google', /identitytoolkit\.googleapis\.com/.test(csp) && /firestore\.googleapis\.com/.test(csp) && /securetoken\.googleapis\.com/.test(csp));
   t('Abre pedindo o login (as telas esperam)', await p.isVisible('#wilEntrada'));
   if (FOTOS) await p.screenshot({ path: FOTOS + '/online-login.png' });
   await p.fill('#wilEntrada input[name=email]', 'weligton@teste'); await p.fill('#wilEntrada input[name=senha]', 'errada'); await p.click('#wilEntrada button[type=submit]');

@@ -38,7 +38,8 @@ function telaLogin(nuvem) {
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; erro(f, '');
     try { await nuvem.entrar(f.email.value.trim(), f.senha.value); }
-    catch (x) { b.disabled = false; erro(f, /invalid|wrong|not-found|credential/i.test(String(x.code || x.message)) ? 'E-mail ou senha não conferem.' : 'Sem conexão com a nuvem. Confira a internet e tente de novo.'); }
+    catch (x) { b.disabled = false; const c = String(x.code || x.message || ''); console.error('login', c);
+      erro(f, /invalid|wrong|not-found|credential/i.test(c) ? 'E-mail ou senha não conferem.' : /too-many/i.test(c) ? 'Muitas tentativas. Espere alguns minutos e tente de novo.' : /network/i.test(c) ? 'Sem conexão com a nuvem. Confira a internet e tente de novo.' : `Não foi possível entrar (${c.replace(/^auth\//, '')}).`); }
   };
 }
 function telaFrase(nuvem, cfg, criar) {
