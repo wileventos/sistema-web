@@ -20,10 +20,10 @@ async function abrir(b, quem) {
   nuvem.ouvintes.push({ quem, col: 'sistemaEventos', p }, { quem, col: 'sistema', p });
   await p.addInitScript((quem) => {
     const cbs = {}; window.__nuvemMudou = (col, id, d) => (cbs[col] || []).forEach(cb => cb([{ id, dados: d }]));
-    let usuario = null, ouvinteUsuario = null;
+    let usuario = JSON.parse(localStorage.getItem('__usuarioFalso') || 'null'), ouvinteUsuario = null;
     window.__WIL_NUVEM_FALSA__ = {
-      entrar: async (e, s) => { if (s !== 'senha-certa') { const x = new Error('x'); x.code = 'auth/invalid-credential'; throw x; } usuario = { uid: quem, email: e }; ouvinteUsuario && ouvinteUsuario(usuario); },
-      sair: async () => { usuario = null; ouvinteUsuario && ouvinteUsuario(null); },
+      entrar: async (e, s) => { if (s !== 'senha-certa') { const x = new Error('x'); x.code = 'auth/invalid-credential'; throw x; } usuario = { uid: quem, email: e }; localStorage.setItem('__usuarioFalso', JSON.stringify(usuario)); ouvinteUsuario && ouvinteUsuario(usuario); },
+      sair: async () => { usuario = null; localStorage.removeItem('__usuarioFalso'); ouvinteUsuario && ouvinteUsuario(null); },
       aoMudarUsuario: (cb) => { ouvinteUsuario = cb; setTimeout(() => cb(usuario), 10); },
       lerConfig: (n) => window.__nuvemOp('lerConfig', n), gravarConfig: (n, d) => window.__nuvemOp('gravarConfig', n, d), publicarAgenda: (j) => window.__nuvemOp('agenda', j),
       banco: { lerTudo: (c) => window.__nuvemOp('lerTudo', c), gravar: (c, id, d) => window.__nuvemOp('gravar', c, id, d), apagar: (c, id) => window.__nuvemOp('gravar', c, id, { apagado: true }), ouvir: (c, cb) => { (cbs[c] = cbs[c] || []).push(cb); return () => {}; } }
@@ -61,6 +61,11 @@ async function abrir(b, quem) {
   await p.click('#primeiroAcessoForm button[type=submit]');
   await p.waitForFunction(() => typeof usuarioAtual !== 'undefined' && usuarioAtual, null, { timeout: 30000 });
   t('As telas de sempre abrem depois da entrada', await p.evaluate(() => document.documentElement.classList.contains('wil-liberado')));
+  t('O usuário master fica ligado ao e-mail da nuvem', await p.evaluate(() => usuariosSistema[0].emailNuvem === 'weligton@teste'));
+  // recarregar não desloga: entra direto no usuário do sistema
+  await p.reload();
+  await p.waitForFunction(() => typeof usuarioAtual !== 'undefined' && usuarioAtual && document.documentElement.classList.contains('wil-liberado'), null, { timeout: 30000 }).catch(() => {});
+  t('Recarregar a página não desloga (porta única)', await p.evaluate(() => typeof usuarioAtual !== 'undefined' && !!usuarioAtual && !document.getElementById('authGate').classList.contains('open')));
   // cria um evento pela tela
   await p.evaluate(async () => {
     openEventModal(); const set = (id, v) => { const el = document.getElementById(id); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -106,6 +111,22 @@ async function abrir(b, quem) {
   await p.evaluate(async () => { const ev = events.find(e => e.cliente === 'Larissa Moura'); ev.cliente = 'Larissa Moura Lima'; await persistEventos(); });
   await q.waitForFunction(() => typeof events !== 'undefined' && events.some(e => e.cliente === 'Larissa Moura Lima'), null, { timeout: 8000 }).catch(() => {});
   t('Mudança do Weligton aparece para a Wil sozinha', await q.evaluate(() => typeof events !== 'undefined' && events.some(e => e.cliente === 'Larissa Moura Lima')));
+  // a Wil entra uma vez com o usuário dela e depois fica ligada ao e-mail dela
+  await p.evaluate(async () => { const salt = gerarSalt(); usuariosSistema.push({ id: 'usrWil', nome: 'Wilstefania', login: 'wil', perfil: 'admin', ativo: true, salt, senhaHash: await hashSenha('senha456', salt), hashAlg: PASSWORD_HASH_ALGORITHM, hashIterations: PASSWORD_HASH_ITERATIONS, criadoEm: new Date().toISOString(), ultimoAcesso: '' }); await persistUsuariosSistema(); });
+  await p.waitForTimeout(1200);
+  await q.reload();
+  await q.waitForSelector('#loginForm', { state: 'visible', timeout: 30000 });
+  t('Primeira vez da Wil: o sistema explica que é só uma vez', /Primeira vez nesta conta/.test(await q.textContent('#authSubtitulo')));
+  await q.fill('#loginUsuario', 'wil'); await q.fill('#loginSenha', 'senha456'); await q.click('#loginForm button[type=submit]');
+  await q.waitForFunction(() => typeof usuarioAtual !== 'undefined' && usuarioAtual && usuarioAtual.login === 'wil', null, { timeout: 20000 });
+  await q.waitForTimeout(800); await q.reload();
+  await q.waitForFunction(() => typeof usuarioAtual !== 'undefined' && usuarioAtual && usuarioAtual.login === 'wil' && document.documentElement.classList.contains('wil-liberado'), null, { timeout: 30000 }).catch(() => {});
+  t('Depois disso a Wil entra direto no usuário dela', await q.evaluate(() => typeof usuarioAtual !== 'undefined' && !!usuarioAtual && usuarioAtual.login === 'wil'));
+  // Sair desliga tudo
+  q.on('dialog', d => d.accept());
+  await q.evaluate(() => encerrarSessao());
+  await q.waitForSelector('#wilEntrada input[name=email]', { timeout: 30000 }).catch(() => {});
+  t('"Sair" volta para a entrada com e-mail e senha', await q.isVisible('#wilEntrada input[name=email]').catch(() => false));
   const errs = [...A.erros, ...B.erros].filter(e => !/Failed to load resource/.test(e));
   t('Sem erros de JavaScript', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(`RESUMO sistema on-line: ${ok}/${total}`);

@@ -181,6 +181,7 @@ async function iniciar() {
       A.ouvirOutros(); avisoSaida(A);
       W.agenda = criarAgenda(A, nuvem, cfg);
       W.armazenamento = A; W.nuvem = nuvem; W.usuario = u; jaLigou = true;
+      W.sairTudo = async () => { try { await A.esperar(); } catch (e) { } await apagarChave(); await nuvem.sair(); };
       document.documentElement.classList.add('wil-liberado');
       fechar(); W.liberar(A);
     } catch (e) {
