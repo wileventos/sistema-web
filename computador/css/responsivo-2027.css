@@ -51,6 +51,9 @@
 @media (max-width:720px){
   body.ui2027{--w-pad:14px;--w-gap:12px;--w-cp:14px}
   body.ui2027 .wrap{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important}
+  /* iPhone: 100vh inclui a área atrás das barras do Safari; dvh é só o que aparece (o menu de baixo fica visível) */
+  @supports (height:100dvh){body.ui2027 .wrap{height:100dvh!important;max-height:100dvh!important}}
+  html:has(body.ui2027),body.ui2027{height:100%;overflow:hidden}
   body.ui2027 #storageErrorBanner,body.ui2027 header,body.ui2027 .wrap>[id^="pane"]{grid-column:1!important}
   body.ui2027 #wilMenu{grid-column:1;grid-row:3;flex-direction:row;gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));overflow-x:auto;overflow-y:hidden;scrollbar-width:none;border-top:1px solid rgba(255,255,255,.12)}
   body.ui2027 #wilMenu::-webkit-scrollbar{display:none}
