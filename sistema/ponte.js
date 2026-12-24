@@ -45,7 +45,7 @@
     saveTextFile: async (p) => { baixar(limparNome(p && p.fileName, ''), String((p && p.content) || '')); return { ok: true, path: limparNome(p && p.fileName, '') }; },
     generatePdf: async (p) => imprimir(p && p.html, p && p.fileName),
     generateContractPdf: async (p) => imprimir(p && p.html, p && p.fileName),
-    previewContractPdf: async () => ({ ok: false, error: 'A prévia em PDF chega na etapa 3.' }),
+    // sem previewContractPdf: o contrato mostra a prévia em texto (no navegador o PDF sai pela impressão)
     // senhas: o cálculo forte (PBKDF2) é feito pelo próprio navegador (storage-core.js)
     automaticBackupStatus: async () => ({ ativo: true, online: true, descricao: 'Backup automático na nuvem, todo dia' }),
     createAutomaticBackup: async () => ({ ok: true, online: true }),
