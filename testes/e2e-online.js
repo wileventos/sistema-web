@@ -75,6 +75,17 @@ async function abrir(b, quem) {
   await p.waitForTimeout(800);
   t('Agenda do site sai direto da nuvem com a data reservada', !!(nuvem.agenda && nuvem.agenda.datas && nuvem.agenda.datas['2027-01-16'] === 'reservado' && nuvem.agenda.precos), JSON.stringify(nuvem.agenda && nuvem.agenda.datas));
   t('Agenda pública não leva nada do cliente', nuvem.agenda && !JSON.stringify(nuvem.agenda).includes('Larissa'));
+  // 01/01: trazer os dados do sistema instalado (arquivo de backup exportado lá)
+  const backup = await p.evaluate(() => { const s = snapshotAtual(); const base = s.events[0]; s.events = [1, 2, 3].map(i => ({ ...JSON.parse(JSON.stringify(base)), id: 'bk' + i, cliente: 'Cliente do backup ' + i, data: '2027-03-0' + i, status: 'Confirmado' })); s.despesas = [{ id: 'dp1', tipo: 'Mensal', descricao: 'Energia', categoria: 'Casa', data: '2026-12-10', valor: 280, pago: true, dataPagamento: '2026-12-10' }]; return JSON.stringify(s); });
+  require('fs').writeFileSync('/tmp/backup-teste.json', backup);
+  p.on('dialog', d => d.accept());
+  await p.setInputFiles('#importFile', '/tmp/backup-teste.json');
+  await p.waitForFunction(() => events.length === 3 && events.every(e => /backup/.test(e.cliente)), null, { timeout: 20000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const vivos = Object.values(nuvem.cols.sistemaEventos || {}).filter(d => !d.apagado).length;
+  t('Backup do sistema instalado entra e vai para a nuvem', vivos === 3 && !!(nuvem.cols.sistema || {}).despesasMensais, `${vivos} eventos na nuvem`);
+  t('Dados do backup ficam trancados na nuvem', !JSON.stringify(nuvem.cols).includes('Cliente do backup'));
+  await p.evaluate(async () => { const ev = events.find(e => e.id === 'bk1'); ev.cliente = 'Larissa Moura'; await persistEventos(); });
   if (FOTOS) { await p.evaluate(() => switchTab('hoje')); await p.waitForTimeout(600); await p.screenshot({ path: FOTOS + '/online-hoje.png' }); }
   // segundo aparelho: a Wil entra com a mesma frase
   const B = await abrir(b, 'wil'); const q = B.p;
@@ -86,7 +97,7 @@ async function abrir(b, quem) {
   await q.waitForSelector('#wilEntrada', { state: 'detached', timeout: 60000 });
   await q.waitForSelector('#loginForm, #telaLogin, input#loginUsuario', { timeout: 20000 }).catch(() => {});
   const viu = await q.evaluate(async () => { await new Promise(r => setTimeout(r, 1500)); const r = await window.storage.get('eventos'); return JSON.parse(r.value).map(e => e.cliente).join(); });
-  t('A Wil vê o evento criado pelo Weligton', viu === 'Larissa Moura', viu);
+  t('A Wil vê os eventos criados pelo Weligton', viu.split(',').length === 3 && viu.includes('Larissa Moura'), viu);
   t('Ela cai no login do sistema com os usuários já existentes (sem primeiro acesso)', await q.evaluate(() => !document.querySelector('#primeiroAcessoForm') || getComputedStyle(document.querySelector('#primeiroAcessoForm')).display === 'none' || !document.querySelector('#primeiroAcessoForm').offsetParent));
   // o Weligton muda o evento e a Wil recebe sem recarregar
   await p.evaluate(async () => { const ev = events.find(e => e.cliente === 'Larissa Moura'); ev.cliente = 'Larissa Moura Lima'; await persistEventos(); });
